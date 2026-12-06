@@ -46,25 +46,22 @@
               </div>
 
               <!-- Kabupaten/Provinsi -->
-              <div class="mb-3">
-              <label for="province" class="form-label" style="font-weight: 500;">Kabupaten/Provinsi</label>
-              <select id="province" name="province" class="form-select" style="border-radius: 5px; border: 1px solid #ddd;">
-                  <!-- Opsi default jika belum dipilih -->
-                  <option value="">Pilih Kabupaten/Provinsi</option>
-                  
-                  <?php
-                  // Debugging: Cek nilai province_code
-                  echo '<!-- Debugging: province_code = ' . $province_code . ' -->';
-
-                  foreach ($distrik as $d) {
-                      // Tentukan apakah ini yang dipilih berdasarkan province_code
-                      $selected = ($d['city_id'] == $province_code) ? 'selected' : ''; 
-                      echo '<option value="' . $d['city_id'] . '" ' . $selected . '>' . $d['city_name'] . '</option>';
-                  }
-                  ?>
-              </select>
-              <?= form_error('province', '<div class="text-danger">', '</div>'); ?>
-          </div>
+                <div class="mb-3">
+                    <label for="province" class="form-label" style="font-weight: 500;">Kabupaten/Provinsi</label>
+                    <select id="province" name="province" class="form-select" style="border-radius: 5px; border: 1px solid #ddd;">
+                        <option value="">Pilih Kabupaten/Provinsi</option>
+                        
+                        <?php if (!empty($distrik)): ?>
+                            <?php foreach ($distrik as $d): ?>
+                                <?php $selected = ($d['id'] == $province_code) ? 'selected' : ''; ?>
+                                <option value="<?= $d['id']; ?>" <?= $selected; ?>>
+                                    <?= $d['name']; ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                    <?= form_error('province', '<div class="text-danger">', '</div>'); ?>
+                </div>
 
 
               <!-- Tombol Simpan -->

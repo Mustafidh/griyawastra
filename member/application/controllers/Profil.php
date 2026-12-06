@@ -26,7 +26,7 @@ class Profil extends CI_Controller {
         $data['province_code'] = $pengguna->kode_kab_kota ?? '';
         $data['nama_kab_pengguna'] = $pengguna->nama_kab_pengguna ?? '';
 
-        $data['distrik'] = $this->Mongkir->tampil_distrik();
+        $data['distrik'] = $this->Mongkir->tampil_provinsi(); 
 
         if ($this->input->post()) {
             $this->form_validation->set_rules('username', 'Nama Pengguna', 'required');
@@ -71,13 +71,16 @@ class Profil extends CI_Controller {
         $this->load->view('footer');
     }
 
-    private function get_kabupaten_name($province_code) {
-        $distrik = $this->Mongkir->tampil_distrik();
-        foreach ($distrik as $kabupaten) {
-            if ($kabupaten['city_id'] == $province_code) {
-                return $kabupaten['city_name'];
+   private function get_kabupaten_name($province_code) {
+    $distrik = $this->Mongkir->tampil_provinsi();
+    if (!empty($distrik)) {
+        foreach ($distrik as $item) {
+            // Gunakan 'id' dan 'name' sesuai format JSON Komerce
+            if ($item['id'] == $province_code) {
+                return $item['name'];
             }
         }
-        return '';
     }
+    return '';
+}
 }
