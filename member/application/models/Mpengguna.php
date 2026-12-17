@@ -35,7 +35,7 @@ class Mpengguna extends CI_Model {
         }
 
     public function get_detail($id_pengguna) {
-        $this->db->select('id_pengguna, nama_pengguna, email_pengguna, kode_kab_kota, alamat, nama_kab_pengguna');
+        $this->db->select('id_pengguna, nama_pengguna, email_pengguna, kode_kab_kota, alamat, nama_kab_pengguna, nama_provinsi');
         $this->db->from('pengguna');
         $this->db->where('id_pengguna', $id_pengguna);
         $query = $this->db->get();

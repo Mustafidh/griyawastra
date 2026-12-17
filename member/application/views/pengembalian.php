@@ -40,7 +40,7 @@
             <!-- Address -->
             <div class="mb-3">
                 <label for="address" class="form-label" style="font-weight: 500;">Alamat Pengguna</label>
-                <input type="text" class="form-control" id="address" value="<?php echo $pengguna['alamat'] . ', ' . $pengguna['nama_kab_pengguna']; ?>" readonly>
+                <input type="text" class="form-control" id="address" value="<?php echo $pengguna['alamat'] . ', ' . $pengguna['nama_kab_pengguna'] . ', ' . $pengguna['nama_provinsi']; ?>" readonly>
             </div>
 
             <!-- Courier -->

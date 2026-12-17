@@ -74,87 +74,107 @@ class Penyewaan extends CI_Controller {
 
 
     public function detail($id_penyewaan) {
-        $this->load->model('Mpenyewaan');
-        $this->load->model('Mpengguna');
+    $this->load->model('Mpenyewaan');
+    $this->load->model('Mpengguna');
 
+    if (empty($id_penyewaan)) {
+        show_error('ID penyewaan tidak ditemukan.', 404);
+    }
 
-        if (empty($id_penyewaan)) {
-            show_error('ID penyewaan tidak ditemukan.', 404);
-        }
-    
-        $id_pengguna = $this->session->userdata('id_pengguna'); // Pastikan session id_pengguna ada
-        if (empty($id_pengguna)) {
-            show_error('Pengguna tidak ditemukan.', 404);
-        }
-    
-        // Ambil data penyewaan berdasarkan id_penyewaan
-        $data['penyewaan'] = $this->Mpenyewaan->get_penyewaan_by_id($id_penyewaan);
+    $id_pengguna = $this->session->userdata('id_pengguna');
+    if (empty($id_pengguna)) {
+        show_error('Pengguna tidak ditemukan.', 404);
+    }
 
-        if (empty($data['penyewaan'])) {
-            show_error('Data penyewaan tidak ditemukan.', 404);
-        }
-    
-        $data['pengguna'] = $this->Mpengguna->get_detail($id_pengguna);
-        $data['produk'] = $this->Mpenyewaan->get_produk_by_penyewaan($id_penyewaan);
-    
-        $snapToken = "";
-        $data["cekmidtrans"] = array();
-    
-        if ($data['penyewaan']['status_penyewaan'] == "Belum Bayar") {
-            include 'midtrans-php/Midtrans.php';
-            \Midtrans\Config::$serverKey = 'SB-Mid-server-YKNfUyKsbUesxPMo__9G1jgR';
-            \Midtrans\Config::$isProduction = false;
-            \Midtrans\Config::$isSanitized = true;
-            \Midtrans\Config::$is3ds = true;
-    
-            $params['transaction_details']['order_id'] = $data['penyewaan']['kode_transaksi']; // Gunakan id_penyewaan
-            $params['transaction_details']['gross_amount'] = $data['penyewaan']['total_harga'];
-    
-            try {
-                $snapToken = \Midtrans\Snap::getSnapToken($params);
-            } catch (Exception $e) {
-                // Handle exception
-            }
-            $data["snapToken"] = $snapToken;
-    
-            $curl = curl_init();
-            curl_setopt_array($curl, array(
-                CURLOPT_URL => "https://api.sandbox.midtrans.com/v2/" . $data["penyewaan"]["kode_transaksi"] . "/status",
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => "",
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_TIMEOUT => 30,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => "GET",
-                CURLOPT_HTTPHEADER => array(
-                    "accept: application/json",
-                    "authorization: Basic U0ItTWlkLXNlcnZlci1ZS05mVXlLc2JVZXN4UE1vX185RzFqZ1I6TXVzdGFmaWRoMzEwNA=="
-                ),
-            ));
-    
-            $response = curl_exec($curl);
-            $err = curl_error($curl);
-            curl_close($curl);
-    
-            if ($err) {
-                echo "cURL Error #:" . $err;
-            } else {
-                $responsi = json_decode($response, TRUE);
-                if (isset($responsi['status_code']) && in_array($responsi["status_code"], [200, 201])) {
-                    $data["cekmidtrans"] = $responsi;
-    
-                    if ($responsi['transaction_status'] == "settlement") {
-                        $this->Mpenyewaan->set_diproses($id_penyewaan);
-                        redirect('penyewaan/detail/' . $id_penyewaan, 'refresh');
-                    }
+    $data['penyewaan'] = $this->Mpenyewaan->get_penyewaan_by_id($id_penyewaan);
+    if (empty($data['penyewaan'])) {
+        show_error('Data penyewaan tidak ditemukan.', 404);
+    }
+
+    $data['pengguna'] = $this->Mpengguna->get_detail($id_pengguna);
+    $data['produk']   = $this->Mpenyewaan->get_produk_by_penyewaan($id_penyewaan);
+
+    $snapToken = "";
+    $data["cekmidtrans"] = array();
+    $data["snapToken"]   = "";
+
+    if ($data['penyewaan']['status_penyewaan'] == "Belum Bayar") {
+        include 'midtrans-php/Midtrans.php';
+        $serverKey = 'SB-Mid-server-YKNfUyKsbUesxPMo__9G1jgR';
+
+        \Midtrans\Config::$serverKey    = $serverKey;
+        \Midtrans\Config::$isProduction = false;
+        \Midtrans\Config::$isSanitized  = true;
+        \Midtrans\Config::$is3ds        = true;
+
+        $kodeTransaksi = $data['penyewaan']['kode_transaksi'];
+        $totalHarga    = (int) round($data['penyewaan']['total_harga']); // Wajib integer bulat
+
+        // 1. CEK STATUS DULU KE MIDTRANS (Sebelum membuat SnapToken baru)
+        $curl = curl_init();
+        curl_setopt_array($curl, array(
+            CURLOPT_URL            => "https://api.sandbox.midtrans.com/v2/" . $kodeTransaksi . "/status",
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING       => "",
+            CURLOPT_MAXREDIRS      => 10,
+            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST  => "GET",
+            CURLOPT_SSL_VERIFYPEER => false, // Penting untuk localhost
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_HTTPHEADER     => array(
+                "accept: application/json",
+                "authorization: Basic " . base64_encode($serverKey . ':') // Format otentikasi Midtrans yang benar
+            ),
+        ));
+
+        $response = curl_exec($curl);
+        $err      = curl_error($curl);
+        curl_close($curl);
+
+        $sudahBayar = false;
+
+        if (!$err) {
+            $responsi = json_decode($response, TRUE);
+            if (isset($responsi['status_code']) && in_array($responsi["status_code"], ["200", "201", 200, 201])) {
+                $data["cekmidtrans"] = $responsi;
+                $trxStatus = $responsi['transaction_status'] ?? '';
+
+                // Tangkap status settlement (VA/E-Wallet/QRIS) maupun capture (Kartu Kredit)
+                if ($trxStatus == "settlement" || ($trxStatus == "capture" && ($responsi['fraud_status'] ?? '') == "accept")) {
+                    $sudahBayar = true;
+                    $this->Mpenyewaan->set_diproses($id_penyewaan);
+                    redirect('penyewaan/detail/' . $id_penyewaan, 'refresh');
+                    return;
                 }
             }
         }
-    
-        $this->load->view('header');
-        $this->load->view('penyewaan_detail', $data);
-        $this->load->view('footer');
+
+        // 2. JIKA BELUM BAYAR, BARU GENERATE SNAP TOKEN
+        if (!$sudahBayar) {
+            $params = [
+                'transaction_details' => [
+                    'order_id'     => $kodeTransaksi,
+                    'gross_amount' => $totalHarga,
+                ]
+            ];
+
+            try {
+                $snapToken = \Midtrans\Snap::getSnapToken($params);
+            } catch (Exception $e) {
+                // Tampilkan pesan error jika gagal generate token (misal order_id duplikat)
+                log_message('error', 'Midtrans Snap Error: ' . $e->getMessage());
+                $data['midtrans_error'] = $e->getMessage();
+            }
+            $data["snapToken"] = $snapToken;
+        }
     }
+
+    $this->load->view('header');
+    $this->load->view('penyewaan_detail', $data);
+    $this->load->view('footer');
+}
+
     
     
     public function daftar_sewa() {
@@ -239,7 +259,7 @@ class Penyewaan extends CI_Controller {
     
         // Hitung ongkir
         $origin = $data['pengguna']['kode_kab_kota'];
-        $destination = 501; // Tujuan (contoh: kode Yogyakarta)
+        $destination = 31397; // Tujuan (contoh: kode Yogyakarta)
         $data['biaya'] = $this->Mongkir->biaya($origin, $destination, $total_berat);
     
         // Validasi form

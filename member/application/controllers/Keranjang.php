@@ -94,12 +94,12 @@ public function sewa() {
 
     $id_pengguna = $this->session->userdata('id_pengguna');
     if (!$id_pengguna) {
-        redirect('login'); // Pastikan pengguna login
+        redirect('login');
     }
 
     $selected_items = $this->session->userdata('selected_items');
     if (!$selected_items) {
-        redirect('keranjang'); // Kembali ke keranjang jika tidak ada item yang dipilih
+        redirect('keranjang');
     }
 
     $data['keranjang'] = $this->Mkeranjang->get_selected_items($selected_items);
@@ -109,40 +109,45 @@ public function sewa() {
         $total_berat += $item['jumlah'] * $item['berat_produk'];
     }
 
-    // Ambil data pengguna (asal dan tujuan)
+    // Ambil data pengguna
     $data['pengguna'] = $this->Mpengguna->get_detail($id_pengguna);
 
-    $origin = 501; // Kode kota asal (contoh: kode kota toko Anda)
-    $destination = $data['pengguna']['kode_kab_kota'];
+    // PENTING: Ganti $origin dengan ID Komerce V2 lokasi toko Anda (bukan 501)
+    // Contoh: cek ID kecamatan toko Anda melalui endpoint domestic-destination
+    $origin = 31397; 
+    $destination = $data['pengguna']['kode_kab_kota'] ?? '';
 
-    $response = $this->Mongkir->biaya($origin, $destination, $total_berat);
-
-    // Hitung biaya pengiriman
-    $data['biaya'] = $this->Mongkir->biaya($origin, $destination, $total_berat);
+    // Cukup panggil 1 kali saja (jangan 2 kali seperti sebelumnya)
+    $data['biaya'] = !empty($destination) ? $this->Mongkir->biaya($origin, $destination, $total_berat) : [];
 
     $this->form_validation->set_rules("ongkir", "Ongkir", "required");
     $this->form_validation->set_message("required", "%s wajib diisi");
 
     if ($this->form_validation->run() == TRUE) {
         $ongkir = $this->input->post("ongkir");
-        $ongkir_terpilih = $data['biaya']['costs'][$ongkir];
+        
+        if (isset($data['biaya']['costs'][$ongkir])) {
+            $ongkir_terpilih = $data['biaya']['costs'][$ongkir];
 
-        // Data untuk checkout/penyewaan
-        $id_transaksi = $this->Mkeranjang->checkout(
-            $data['keranjang'],
-            $data['pengguna'],
-            $data['biaya']['name'],
-            $ongkir_terpilih
-        );
+            $id_transaksi = $this->Mkeranjang->checkout(
+                $data['keranjang'],
+                $data['pengguna'],
+                $data['biaya']['name'],
+                $ongkir_terpilih
+            );
 
-        $this->session->set_flashdata('pesan_sukses', 'Penyewaan berhasil diproses');
-        redirect('transaksi/detail/' . $id_transaksi, 'refresh');
+            $this->session->set_flashdata('pesan_sukses', 'Penyewaan berhasil diproses');
+            redirect('transaksi/detail/' . $id_transaksi, 'refresh');
+        } else {
+            $this->session->set_flashdata('pesan_error', 'Pilihan ongkir tidak valid.');
+        }
     }
 
     $this->load->view('header');
     $this->load->view('penyewaan', $data);
     $this->load->view('footer');
 }
+
 
 }
 
